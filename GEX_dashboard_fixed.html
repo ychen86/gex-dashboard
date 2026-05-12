@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>GEX Pro Dashboard</title>
+
+<!-- ── PWA META TAGS ── -->
+<meta name="theme-color" content="#0d0d0d"/>
+<meta name="description" content="Live GEX & options flow dashboard for stock trading"/>
+<link rel="manifest" href="manifest.json"/>
+
+<!-- iOS Safari specific -->
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="GEX Pro"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"/>
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#0d0d0d; --bg2:#141414; --bg3:#1a1a1a; --bg4:#202020;
+  --border:#2a2a2a; --border2:#333;
+  --text:#e8e8e8; --text2:#999; --text3:#555;
+  --green:#00ff88; --green2:#00cc6a; --green-dim:rgba(0,255,136,0.08);
+  --red:#ff3333; --red2:#cc2222; --red-dim:rgba(255,51,51,0.08);
+  --amber:#ffaa00; --amber2:#cc8800; --amber-dim:rgba(255,170,0,0.1);
+  --blue:#4da6ff; --blue-dim:rgba(77,166,255,0.1);
+  --purple:#8a2be2;
+  --yellow:#ffe033;
+  --cyan:#00eeff;
+  --bebas:'Bebas Neue',sans-serif;
+  --mono:'Share Tech Mono',monospace;
+  --sans:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;font-size:15px;}
+
+/* ── SETUP BAR ── */
+.setup-bar{background:#111;border-bottom:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.setup-bar label{font-size:14px;color:var(--text3);font-family:var(--mono);}
+.setup-bar input[type=text],.setup-bar input[type=password]{background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:6px 12px;font-size:14px;font-family:var(--mono);color:var(--amber);outline:none;text-transform:uppercase;}
+.setup-bar input[type=text]{width:90px;font-size:16px;font-weight:700;letter-spacing:1px;}
+.setup-bar input[type=password]{flex:1;min-width:200px;color:var(--text2);text-transform:none;}
+.setup-bar input:focus{border-color:var(--amber);}
+.setup-bar select{background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:6px 10px;font-size:14px;font-family:var(--mono);color:var(--text2);cursor:pointer;outline:none;}
+.sbtn{padding:6px 16px;border-radius:4px;font-size:14px;font-family:var(--mono);cursor:pointer;border:1px solid;transition:all .15s;white-space:nowrap;font-weight:700;}
+.sbtn.go{background:var(--amber);color:#000;border-color:var(--amber);}
+.sbtn.go:hover{background:#ffc533;}
+.sbtn.stop{background:transparent;color:var(--red);border-color:var(--red);}
+.sbtn.stop:hover{background:var(--red-dim);}
+.setup-bar .spacer{flex:1;}
+.live-pill{display:flex;align-items:center;gap:6px;font-size:13px;font-family:var(--mono);color:var(--text3);padding:5px 12px;border:1px solid var(--border);border-radius:20px;}
+.ldot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex-shrink:0;}
+.ldot.live{background:var(--green);}
+.ldot.err{background:var(--red);}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.ldot.fetching{animation:blink .7s infinite;background:var(--amber);}
+
+/* ── HERO HEADER ── */
+.hero{background:var(--bg2);border-bottom:2px solid var(--border2);padding:16px 20px;display:grid;grid-template-columns:auto 1fr repeat(3,auto);align-items:center;gap:20px;}
+@media(max-width:700px){.hero{grid-template-columns:1fr 1fr;}}
+.hero-ticker{display:flex;align-items:baseline;gap:12px;}
+.hero-sym{font-family:var(--bebas);font-size:56px;line-height:1;color:var(--red);letter-spacing:1px;}
+.hero-change{background:var(--green);color:#000;font-family:var(--mono);font-size:14px;font-weight:700;padding:4px 10px;border-radius:3px;}
+.hero-change.neg{background:var(--red);color:#fff;}
+.hero-name{font-family:var(--mono);font-size:14px;color:var(--text2);letter-spacing:1px;}
+.hero-name small{display:block;color:var(--text3);font-size:12px;margin-top:4px;}
+.hero-stat{text-align:right;}
+.hero-stat-lbl{font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+.hero-stat-val{font-family:var(--bebas);font-size:36px;line-height:1;letter-spacing:.5px;}
+.hero-stat-val.amber{color:var(--amber);}
+.hero-stat-val.green{color:var(--green);}
+.hero-stat-val.red{color:var(--red);}
+.hero-stat-val.white{color:var(--text);}
+
+/* ── SUB HEADER ── */
+.subhdr{background:var(--bg3);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:0;flex-wrap:wrap;}
+.subhdr-item{padding:6px 20px;border-right:1px solid var(--border);font-size:14px;font-family:var(--mono);}
+.subhdr-item:first-child{padding-left:0;}
+.subhdr-item:last-child{border-right:none;}
+.subhdr-item .si-lbl{color:var(--text3);margin-bottom:4px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;}
+.subhdr-item .si-val{font-weight:700;}
+.si-val.green{color:var(--green);}
+.si-val.red{color:var(--red);}
+.si-val.amber{color:var(--amber);}
+.si-val.yellow{color:var(--yellow);}
+.si-val.cyan{color:var(--cyan);}
+
+/* ── BODY GRID ── */
+.body-grid{display:grid;grid-template-columns:250px 1fr 320px;gap:0;min-height:calc(100vh - 200px);}
+@media(max-width:1200px){.body-grid{grid-template-columns:250px 1fr 250px;}}
+@media(max-width:900px){.body-grid{grid-template-columns:1fr;}}
+
+/* ── LEFT COLUMN — LEVEL ACTION MAP ── */
+.col-left{border-right:1px solid var(--border);padding:16px 14px;display:flex;flex-direction:column;gap:8px;}
+.col-hdr{font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.level-row{border-radius:4px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;}
+.level-price{font-family:var(--bebas);font-size:22px;letter-spacing:.5px;min-width:65px;}
+.level-label{font-family:var(--mono);font-size:13px;flex:1;}
+.level-tag{font-family:var(--mono);font-size:11px;font-weight:700;padding:4px 8px;border-radius:3px;border:1px solid;white-space:nowrap;cursor:default;}
+/* Row types */
+.lr-extended{background:rgba(255,170,0,0.05);border:1px solid rgba(255,170,0,0.15);}
+.lr-extended .level-price{color:var(--amber);}
+.lr-ceiling .level-tag{background:var(--amber);color:#000;border-color:var(--amber);}
+.lr-spot{background:rgba(77,166,255,0.07);border:1px solid rgba(77,166,255,0.2);}
+.lr-spot .level-price{color:var(--blue);}
+.lr-spot .level-tag{background:transparent;color:var(--blue);border-color:var(--blue);}
+.lr-magnet{background:rgba(255,170,0,0.12);border:1px solid rgba(255,170,0,0.35);}
+.lr-magnet .level-price{color:var(--amber);}
+.lr-magnet .level-tag{background:var(--green);color:#000;border-color:var(--green);}
+.lr-noman{background:rgba(255,255,255,0.02);border:1px solid var(--border);}
+.lr-noman .level-price{color:var(--text3);}
+.lr-noman .level-tag{background:transparent;color:var(--text3);border-color:var(--text3);}
+.lr-minmove{background:rgba(0,255,136,0.06);border:1px solid rgba(0,255,136,0.2);}
+.lr-minmove .level-price{color:var(--green);}
+.lr-minmove .level-tag{background:var(--green);color:#000;border-color:var(--green);}
+.lr-flipzone{background:rgba(255,255,255,0.03);border:1px dashed rgba(255,170,0,0.3);}
+.lr-flipzone .level-price{color:var(--text2);}
+.lr-flipzone .level-tag{background:transparent;color:var(--amber);border-color:var(--amber);}
+.lr-flip{background:rgba(255,170,0,0.08);border:1px solid rgba(255,170,0,0.3);}
+.lr-flip .level-price{color:var(--amber);}
+.lr-flip .level-tag{background:transparent;color:var(--amber);border-color:var(--amber);}
+.lr-putwall{background:rgba(255,51,51,0.08);border:1px solid rgba(255,51,51,0.3);}
+.lr-putwall .level-price{color:var(--red);}
+.lr-putwall .level-tag{background:var(--green);color:#000;border-color:var(--green);}
+.lr-breakdown{background:rgba(255,51,51,0.15);border:1px solid var(--red);}
+.lr-breakdown .level-price{color:var(--red);}
+.lr-breakdown .level-tag{background:var(--red);color:#fff;border-color:var(--red);}
+.neg-gex-warning{background:rgba(255,51,51,0.06);border:1px solid rgba(255,51,51,0.2);border-radius:4px;padding:9px 12px;font-family:var(--mono);font-size:12px;color:var(--red);line-height:1.6;margin-top:6px;}
+.neg-gex-warning strong{color:var(--red);}
+
+/* ── CENTER COLUMN ── */
+.col-center{display:flex;flex-direction:column;border-right:1px solid var(--border); overflow: hidden;}
+.center-hdr{padding:12px 18px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;}
+
+/* GEX profile panel */
+.gex-profile{padding:16px 18px; display:flex; flex-direction:column; gap:16px;}
+.gex-summary-row{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;}
+.gex-sum-card{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px 14px;text-align:center;}
+.gex-sum-lbl{font-family:var(--mono);font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.gex-sum-val{font-family:var(--bebas);font-size:28px;letter-spacing:.5px;}
+.gex-sum-val.amber{color:var(--amber);}
+.gex-sum-val.green{color:var(--green);}
+.gex-sum-val.red{color:var(--red);}
+.gex-sum-val.white{color:var(--text);}
+
+/* NEW CHARTS ROW: Splitting Bar Chart and HeatSeeker */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:1000px){.charts-row{grid-template-columns:1fr;}}
+.chart-half{display:flex;flex-direction:column;gap:10px; min-width: 0;}
+.svp-title{font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px; display:flex; justify-content:space-between; align-items:center;}
+.svp-chart-wrap{position:relative;width:100%;height:320px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:10px;}
+.svp-chart-wrap canvas{width:100%!important;}
+
+/* HEATSEEKER MATRIX */
+.hs-wrap{height:320px; overflow-y:auto; background:var(--bg3); border:1px solid var(--border); border-radius:4px;}
+.hs-wrap::-webkit-scrollbar{width:6px; height:6px;}
+.hs-wrap::-webkit-scrollbar-thumb{background:var(--border2); border-radius:3px;}
+.hs-table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:11px;}
+.hs-table th, .hs-table td{padding:5px 8px; text-align:right; border:1px solid rgba(255,255,255,0.05); white-space:nowrap;}
+.hs-table th{position:sticky; top:0; background:#111; z-index:10; color:var(--text3); border-bottom:1px solid var(--border2);}
+.hs-table td.strike-col{position:sticky; left:0; background:#181818; z-index:5; font-weight:700; color:var(--text); text-align:left; border-right:1px solid var(--border2);}
+.hs-btn{background:transparent; border:1px solid var(--amber); color:var(--amber); padding:2px 8px; border-radius:3px; cursor:pointer; font-size:10px; font-weight:700; transition:0.2s;}
+.hs-btn:hover{background:var(--amber-dim);}
+.hs-btn:disabled{opacity:0.5; cursor:not-allowed;}
+
+/* pro insight */
+.pro-insight{background:var(--bg3);border:1px solid var(--border);border-radius:6px;margin:0 18px 16px 18px;padding:14px 16px;}
+.pi-title{font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;}
+.pi-row{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:14px;}
+.pi-row:last-child{border-bottom:none;}
+.pi-key{color:var(--text3);}
+.pi-val{font-weight:700;text-align:right;}
+.pi-val.green{color:var(--green);}
+.pi-val.red{color:var(--red);}
+.pi-val.amber{color:var(--amber);}
+.pi-val.yellow{color:var(--yellow);}
+
+/* daily breakdown */
+.days-strip{padding:12px 18px;border-top:1px solid var(--border);}
+.days-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.day-card{background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .15s;position:relative;}
+.day-card:hover{border-color:var(--amber);}
+.day-card.active{border-color:var(--amber);background:var(--amber-dim);}
+.day-card.is-opex{border-color:rgba(187,136,255,0.4);}
+.day-card.is-opex.active{background:rgba(187,136,255,0.08);}
+.dc-name{font-size:12px;font-family:var(--mono);color:var(--text3);margin-bottom:2px;}
+.dc-date{font-size:15px;font-weight:700;font-family:var(--bebas);color:var(--text);letter-spacing:.5px;margin-bottom:4px;}
+.dc-flip{font-size:12px;font-family:var(--mono);color:var(--amber);}
+.dc-badge{display:inline-block;margin-top:4px;padding:2px 6px;border-radius:3px;font-size:11px;font-family:var(--mono);}
+.dc-badge.pos{background:var(--green-dim);color:var(--green);}
+.dc-badge.neg{background:var(--red-dim);color:var(--red);}
+.dc-badge.unk{background:var(--bg4);color:var(--text3);}
+.opex-pin{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--purple);color:#fff;font-size:10px;font-family:var(--mono);padding:2px 6px;border-radius:3px;font-weight:700;white-space:nowrap;}
+
+/* ── RIGHT COLUMN — TRADE SCENARIOS ── */
+.col-right{padding:16px 16px;display:flex;flex-direction:column;gap:12px;}
+.ts-hdr{font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px;padding-bottom:10px;border-bottom:1px solid var(--border);}
+
+.scenario-block{border-radius:5px;padding:14px;border:1px solid;}
+.scenario-block.bull{border-color:rgba(0,255,136,0.25);background:var(--green-dim);}
+.scenario-block.bear{border-color:rgba(255,51,51,0.25);background:var(--red-dim);}
+.scenario-block.chop{border-color:rgba(77,166,255,0.25);background:var(--blue-dim);}
+.sb-title{font-family:var(--bebas);font-size:20px;letter-spacing:.5px;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.bull .sb-title{color:var(--green);}
+.bear .sb-title{color:var(--red);}
+.chop .sb-title{color:var(--blue);}
+.sb-row{font-family:var(--mono);font-size:13px;color:var(--text2);margin-bottom:6px;line-height:1.5;display:flex;gap:6px;}
+.sb-row .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:6px;}
+.bull .sb-row .dot{background:var(--green);}
+.bear .sb-row .dot{background:var(--red);}
+.chop .sb-row .dot{background:var(--blue);}
+.sb-row.highlight{color:var(--text);}
+.sb-row.hi-green{color:var(--green);}
+.sb-row.hi-red{color:var(--red);}
+.sb-row.hi-amber{color:var(--amber);}
+.sb-invalid{font-family:var(--mono);font-size:12px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);}
+.bull .sb-invalid{color:rgba(0,255,136,0.5);}
+.bear .sb-invalid{color:rgba(255,51,51,0.5);}
+
+/* entry window */
+.entry-window{background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:12px 14px;}
+.ew-title{font-family:var(--mono);font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;}
+.ew-row{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:13px;margin-bottom:6px;}
+.ew-time{color:var(--amber);font-weight:700;}
+.ew-note{color:var(--text2);font-size:12px;}
+.ew-signal{font-size:12px;color:var(--text3);margin-top:8px;border-top:1px solid var(--border);padding-top:8px;}
+.ew-signal strong{color:var(--amber);}
+
+/* activity log */
+.log-panel{background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:10px 12px;max-height:100px;overflow-y:auto;font-size:12px;font-family:var(--mono);color:var(--text3);line-height:1.8;flex-shrink:0;}
+.log-panel p{margin:0;}
+.log-panel p.ok{color:var(--green);}
+.log-panel p.err{color:var(--red);}
+.log-panel p.info{color:var(--amber);}
+
+/* ── BOTTOM — 3PM SWING SECTION ── */
+.swing-section{background:#111;border-top:2px solid var(--amber);padding:16px 20px;}
+.swing-hdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;}
+.swing-hdr-left{font-family:var(--bebas);font-size:24px;color:var(--green);letter-spacing:.5px;}
+.swing-hdr-left small{display:block;font-family:var(--mono);font-size:12px;color:var(--text3);font-weight:400;letter-spacing:1px;margin-top:4px;}
+.swing-hdr-right{font-family:var(--mono);font-size:13px;color:var(--text3);}
+.swing-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+@media(max-width:700px){.swing-cards{grid-template-columns:repeat(2,1fr);}}
+.sw-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:14px;}
+.sw-price{font-family:var(--mono);font-size:13px;color:var(--text2);margin-bottom:6px;}
+.sw-price strong{color:var(--text);}
+.sw-action{border-radius:4px;padding:12px;text-align:center;font-family:var(--bebas);font-size:20px;letter-spacing:.5px;cursor:default;margin-bottom:10px;}
+.sw-action.buy-call{background:var(--green);color:#000;}
+.sw-action.buy-call-agg{background:transparent;border:2px solid var(--green);color:var(--green);}
+.sw-action.buy-put{background:var(--red);color:#fff;}
+.sw-action.buy-put-agg{background:transparent;border:2px solid var(--red);color:var(--red);}
+.sw-detail{font-family:var(--mono);font-size:12px;color:var(--text2);line-height:1.7;}
+.sw-detail .red{color:var(--red);}
+.sw-detail .green{color:var(--green);}
+.sw-detail .amber{color:var(--amber);}
+
+/* bottom info row */
+.bottom-row{background:var(--bg2);border-top:1px solid var(--border);padding:12px 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;}
+@media(max-width:600px){.bottom-row{grid-template-columns:1fr;}}
+.br-section{font-family:var(--mono);font-size:13px;}
+.br-title{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:6px;}
+.br-row{display:flex;justify-content:space-between;margin-bottom:4px;}
+.br-key{color:var(--text3);}
+.br-val{font-weight:700;}
+.br-val.green{color:var(--green);}
+.br-val.red{color:var(--red);}
+.br-val.amber{color:var(--amber);}
+.br-val.yellow{color:var(--yellow);}
+.br-warning{background:var(--red-dim);border:1px solid rgba(255,51,51,0.3);border-radius:4px;padding:8px 10px;margin-top:8px;font-size:12px;color:var(--red);line-height:1.6;}
+.br-warning strong{color:var(--red);}
+
+/* ──────────────────────────────────────────────────────────
+   MOBILE TAB NAVIGATION (hidden on desktop)
+   ────────────────────────────────────────────────────────── */
+.mobile-tabs{display:none;}
+.mobile-tabs button{
+  flex:1;padding:14px 4px;background:transparent;border:none;border-bottom:3px solid transparent;
+  color:var(--text3);font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.5px;
+  cursor:pointer;transition:all .15s;text-transform:uppercase;
+}
+.mobile-tabs button.active{color:var(--amber);border-bottom-color:var(--amber);background:var(--bg2);}
+.mobile-tabs button:active{background:var(--bg3);}
+
+/* ──────────────────────────────────────────────────────────
+   MOBILE RESPONSIVE LAYOUT (< 900px)
+   ────────────────────────────────────────────────────────── */
+@media (max-width: 900px){
+  body{font-size:14px;padding-bottom:env(safe-area-inset-bottom);}
+  /* Show mobile tabs */
+  .mobile-tabs{
+    display:flex;position:sticky;top:0;z-index:100;
+    background:var(--bg);border-bottom:2px solid var(--border2);
+    padding-top:env(safe-area-inset-top);
+  }
+  /* Stack the 3-column body grid */
+  .body-grid{grid-template-columns:1fr;}
+  .col-left,.col-center,.col-right{border-right:none;border-bottom:1px solid var(--border);}
+  /* Setup bar stacks more cleanly */
+  .setup-bar{padding:10px 12px;gap:6px;}
+  .setup-bar input[type=text]{width:70px;font-size:15px;}
+  .setup-bar input[type=password]{flex:1 1 100%;min-width:0;}
+  .setup-bar select{font-size:12px;padding:5px 8px;}
+  .sbtn{padding:8px 14px;font-size:13px;}
+  .setup-bar .spacer{display:none;}
+  /* Hero header stacks */
+  .hero{grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:10px;padding:14px 14px;}
+  .hero-sym{font-size:40px;}
+  .hero-stat{grid-column:span 1;text-align:left;}
+  .hero-stat-val{font-size:24px;}
+  /* Sub-header wraps cleanly */
+  .subhdr{padding:8px 14px;gap:0;}
+  .subhdr-item{padding:6px 12px;font-size:11px;flex:1 1 45%;border-right:none;border-bottom:1px solid var(--border);}
+  .subhdr-item:nth-last-child(-n+2){border-bottom:none;}
+  .si-lbl{font-size:9px;}
+  /* GEX summary cards 2x2 */
+  .gex-summary-row{grid-template-columns:1fr 1fr;gap:8px;}
+  .gex-sum-val{font-size:22px;}
+  /* Pro insight rows wrap */
+  .pi-row{flex-wrap:wrap;font-size:12px;}
+  /* HeatSeeker scrolls horizontally */
+  .hs-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .hs-table{min-width:500px;}
+  .gex-chart-wrap{height:280px;}
+  /* Swing cards stack 2x2 */
+  .swing-cards{grid-template-columns:1fr 1fr;gap:8px;}
+  .sw-card{padding:10px 8px;}
+  .sw-action{font-size:14px;padding:10px 4px;}
+  .sw-price{font-size:12px;}
+  .sw-detail{font-size:11px;}
+  /* Days row keeps 5 columns but smaller */
+  .days-row{grid-template-columns:repeat(5,1fr);gap:4px;}
+  .day-card{padding:6px 2px;}
+  .dc-name{font-size:9px;}
+  .dc-date{font-size:11px;}
+  .dc-flip{font-size:10px;}
+  .dc-badge{font-size:9px;padding:1px 4px;}
+  /* Conditions bar wraps */
+  .conditions-bar{flex-direction:column;gap:6px;align-items:flex-start;padding:10px 14px;}
+  /* Bottom row stacks */
+  .bottom-row{grid-template-columns:1fr;gap:14px;padding:14px;}
+  /* Level rows bigger touch targets */
+  .level-row{padding:10px 12px;margin-bottom:5px;}
+  .level-price{font-size:18px;}
+  .level-tag{font-size:11px;padding:4px 8px;}
+  /* Trade scenario blocks more breathing room */
+  .scenario-block{padding:14px 12px;}
+  .sb-title{font-size:18px;}
+  .sb-row{font-size:13px;line-height:1.5;}
+
+  /* Tab-based section visibility on mobile */
+  body[data-mtab="levels"] [data-mtab]:not([data-mtab="levels"]){display:none !important;}
+  body[data-mtab="gex"]    [data-mtab]:not([data-mtab="gex"]){display:none !important;}
+  body[data-mtab="plan"]   [data-mtab]:not([data-mtab="plan"]){display:none !important;}
+  body[data-mtab="swing"]  [data-mtab]:not([data-mtab="swing"]){display:none !important;}
+}
+
+/* PWA standalone mode (when installed as app) */
+@media (display-mode: standalone) {
+  body{padding-top:env(safe-area-inset-top);}
+}
+</style>
+</head>
+<body>
+
+<!-- ── MOBILE TAB BAR (hidden on desktop, shown on phones) ── -->
+<div class="mobile-tabs">
+  <button class="active" data-tab="levels" onclick="switchMobileTab('levels')">⌬ Levels</button>
+  <button data-tab="gex" onclick="switchMobileTab('gex')">⌁ GEX</button>
+  <button data-tab="plan" onclick="switchMobileTab('plan')">▲▼ Plan</button>
+  <button data-tab="swing" onclick="switchMobileTab('swing')">⚡ Swing</button>
+</div>
+
+<div class="setup-bar">
+  <label>TICKER:</label>
+  <input type="text" id="ticker-input" value="AMD" maxlength="6" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')startDash()"/>
+  <label>API KEY:</label>
+  <input type="password" id="api-key" placeholder="FlashAlpha key" autocomplete="off"/>
+  <label>REFRESH:</label>
+  <select id="interval-sel">
+    <option value="300">5 min</option>
+    <option value="600">10 min</option>
+    <option value="900">15 min</option>
+    <option value="1800" selected>30 min</option>
+    <option value="3600">60 min</option>
+  </select>
+  <label>EXPIRY:</label>
+  <select id="expiry-sel" onchange="onExpirySel()"></select>
+  <button class="sbtn go" onclick="startDash()">▶ START</button>
+  <button class="sbtn stop" id="stop-btn" onclick="stopDash()" style="display:none">■ STOP</button>
+  <div class="spacer"></div>
+  <span id="countdown-txt" style="font-size:13px;font-family:var(--mono);color:var(--text3);"></span>
+  <span id="last-fetch" style="font-size:13px;font-family:var(--mono);color:var(--text3);">—</span>
+  <div class="live-pill"><div class="ldot" id="live-dot"></div><span id="live-txt">OFFLINE</span></div>
+</div>
+
+<div class="hero">
+  <div class="hero-ticker">
+    <div class="hero-sym" id="h-sym">AMD</div>
+    <div class="hero-change" id="h-change">—</div>
+  </div>
+  <div>
+    <div class="hero-name" id="h-name">ADVANCED MICRO DEVICES</div>
+    <div class="hero-name"><small id="h-sub">GEX READ + TRADE PLAN — WEEKLY <span id="h-week-label">MAY 11, 2026</span></small></div>
+  </div>
+  <div class="hero-stat">
+    <div class="hero-stat-lbl">CONTROL NODE</div>
+    <div class="hero-stat-val amber" id="h-magnet">—</div>
+  </div>
+  <div class="hero-stat">
+    <div class="hero-stat-lbl">TOTAL NET GEX</div>
+    <div class="hero-stat-val green" id="h-netgex">—</div>
+  </div>
+  <div class="hero-stat">
+    <div class="hero-stat-lbl">CURRENT PRICE</div>
+    <div class="hero-stat-val white" id="h-price">—</div>
+  </div>
+</div>
+
+<div class="subhdr">
+  <div class="subhdr-item"><div class="si-lbl">DATE</div><div class="si-val" id="sh-date">—</div></div>
+  <div class="subhdr-item"><div class="si-lbl">TREND</div><div class="si-val green" id="sh-trend">—</div></div>
+  <div class="subhdr-item"><div class="si-lbl">EXPECTED MOVE</div><div class="si-val amber" id="sh-expmove">—</div></div>
+  <div class="subhdr-item"><div class="si-lbl">RANGE</div><div class="si-val" id="sh-range">—</div></div>
+  <div class="subhdr-item"><div class="si-lbl">GAMMA FLIP</div><div class="si-val yellow" id="sh-flip">—</div></div>
+  <div class="subhdr-item"><div class="si-lbl">LOCAL TIME</div><div class="si-val cyan" id="live-clock">--:--:--</div></div>
+</div>
+
+<div class="body-grid">
+
+  <div class="col-left" data-mtab="levels">
+    <div class="col-hdr">▸ LEVEL ACTION MAP</div>
+    <div id="level-map">
+      <div style="font-family:var(--mono);font-size:13px;color:var(--text3);padding:24px 0;text-align:center;">Waiting for data...</div>
+    </div>
+  </div>
+
+  <div class="col-center" data-mtab="gex">
+    <div class="center-hdr">▸ GEX PROFILE + DEALER ZONES</div>
+
+    <div class="gex-profile">
+      <div class="gex-summary-row">
+        <div class="gex-sum-card">
+          <div class="gex-sum-lbl">CONTROL NODE / MAGNET</div>
+          <div class="gex-sum-val amber" id="gc-magnet">—</div>
+        </div>
+        <div class="gex-sum-card">
+          <div class="gex-sum-lbl">NET GEX</div>
+          <div class="gex-sum-val green" id="gc-netgex">—</div>
+        </div>
+        <div class="gex-sum-card">
+          <div class="gex-sum-lbl">CALL WALL</div>
+          <div class="gex-sum-val green" id="gc-cwall">—</div>
+        </div>
+        <div class="gex-sum-card">
+          <div class="gex-sum-lbl">PUT WALL</div>
+          <div class="gex-sum-val red" id="gc-pwall">—</div>
+        </div>
+      </div>
+
+      <div class="charts-row">
+        <div class="chart-half">
+          <div class="svp-title">STRIKE VOLUME PROFILE</div>
+          <div class="svp-chart-wrap">
+            <canvas id="gex-chart" role="img" aria-label="GEX per-strike bar chart">GEX chart loads after data fetch.</canvas>
+          </div>
+        </div>
+        <div class="chart-half">
+          <div class="svp-title">
+            <span>HEATSEEKER MATRIX</span>
+            <button class="hs-btn" id="btn-heatseeker" onclick="fetchHeatseeker()">⚡ FETCH ALL 5 (5 CREDITS)</button>
+          </div>
+          <div class="hs-wrap">
+            <table class="hs-table" id="hs-table">
+              <thead><tr id="hs-head"><th>Strike</th></tr></thead>
+              <tbody id="hs-body"><tr><td style="text-align:center; padding:30px;">Click fetch to load map</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pro-insight">
+      <div class="pi-title">PRO INSIGHT — <span id="pi-ticker-lbl">TICKER</span> READ</div>
+      <div class="pi-row"><span class="pi-key">Price closed Friday</span><span class="pi-val amber" id="pi-close">—</span></div>
+      <div class="pi-row"><span class="pi-key">Magnet / Pin</span><span class="pi-val amber" id="pi-magnet">—</span></div>
+      <div class="pi-row"><span class="pi-key">Call Wall — never chase</span><span class="pi-val red" id="pi-cwall">— = EXIT ONLY</span></div>
+      <div class="pi-row"><span class="pi-key">Put Wall — massive floor</span><span class="pi-val green" id="pi-pwall">— = BUY CALLS</span></div>
+      <div class="pi-row"><span class="pi-key">Trap Door</span><span class="pi-val amber" id="pi-trap">—</span></div>
+      <div class="pi-row"><span class="pi-key">Neg GEX Zone</span><span class="pi-val red" id="pi-negzone">—</span></div>
+      <div class="pi-row"><span class="pi-key">Monday bias</span><span class="pi-val yellow" id="pi-bias">Waiting for data...</span></div>
+    </div>
+
+    <div class="days-strip">
+      <div class="col-hdr" style="margin-bottom:10px;">▸ WEEKLY BREAKDOWN — 5 Fridays — click to load</div>
+      <div class="days-row" id="days-row"></div>
+    </div>
+  </div>
+
+  <div class="col-right" data-mtab="plan">
+    <div class="ts-hdr">▸ TRADE SCENARIOS</div>
+    <div class="scenario-block bull">
+      <div class="sb-title">▲ BULLISH</div>
+      <div class="sb-row"><span class="dot"></span><span id="sc-bull-1">Pulls back to magnet at open</span></div>
+      <div class="sb-row highlight"><span class="dot"></span><span id="sc-bull-2">— holds — buy calls</span></div>
+      <div class="sb-row hi-green"><span class="dot"></span><span id="sc-bull-t1">Target 1: — scale 50%</span></div>
+      <div class="sb-row hi-green"><span class="dot"></span><span id="sc-bull-t2">Target 2: call wall — full exit</span></div>
+      <div class="sb-row"><span class="dot"></span><span id="sc-bull-squeeze">Squeeze potential if momentum holds</span></div>
+      <div class="sb-invalid" id="sc-bull-inv">Invalidation: —</div>
+    </div>
+    <div class="scenario-block bear">
+      <div class="sb-title">▼ BEARISH / BREAKDOWN</div>
+      <div class="sb-row"><span class="dot"></span><span id="sc-bear-1">Rejects at magnet or loses spot</span></div>
+      <div class="sb-row highlight"><span class="dot"></span><span id="sc-bear-2">— breaks min move — buy puts</span></div>
+      <div class="sb-row hi-red"><span class="dot"></span><span id="sc-bear-t1">Target 1: — scale 50%</span></div>
+      <div class="sb-row hi-red"><span class="dot"></span><span id="sc-bear-t2">Target 2: put wall — full exit</span></div>
+      <div class="sb-row"><span class="dot"></span><span id="sc-bear-flush">Flush potential in negative GEX zone</span></div>
+      <div class="sb-invalid" id="sc-bear-inv">Invalidation: —</div>
+    </div>
+    <div class="scenario-block chop">
+      <div class="sb-title">↔ CHOP / DIGEST — MOST LIKELY</div>
+      <div class="sb-row"><span class="dot"></span><span id="sc-chop-1">Digestion day expected</span></div>
+      <div class="sb-row"><span class="dot"></span><span id="sc-chop-2">Range: — to —</span></div>
+      <div class="sb-row highlight"><span class="dot"></span><span id="sc-chop-3">Pin near magnet probable all session</span></div>
+      <div class="sb-row hi-amber"><span class="dot"></span><span id="sc-chop-4">Best play: wait for magnet pullback entry</span></div>
+    </div>
+    <div class="entry-window">
+      <div class="ew-title">ENTRY WINDOW RULES</div>
+      <div class="ew-row">
+        <span class="ew-time">9:30–9:45</span>
+        <span class="ew-note" id="ew-open">NO TOUCH — wait for structure</span>
+      </div>
+      <div class="ew-row">
+        <span class="ew-time">9:45–10:30</span>
+        <span class="ew-note" id="ew-prime">Wait for pullback to magnet only</span>
+      </div>
+      <div class="ew-signal">Signal needed: <strong id="ew-signal">— touch + green candle + flow</strong></div>
+    </div>
+    <div class="log-panel" id="log-panel">
+      <p class="info">[ Ready — enter ticker + API key, click START ]</p>
+    </div>
+  </div>
+</div>
+
+<div class="swing-section" data-mtab="swing">
+  <div class="swing-hdr">
+    <div class="swing-hdr-left">
+      3PM SWING TRADE OPTIONS (OPTIONAL)
+      <small>IF PRICE IS HERE AFTER 3:00 PM — HERE IS YOUR SIGNAL</small>
+    </div>
+    <div class="swing-hdr-right">14–21 DTE · 3:15–3:30 PM ENTRY · MAX $2,500</div>
+  </div>
+  <div class="swing-cards">
+    <div class="sw-card">
+      <div class="sw-price">IF PRICE AT<br><strong id="sw1-price">— (Magnet)</strong></div>
+      <div class="sw-action buy-call">BUY CALL</div>
+      <div class="sw-detail">Strike: <span class="green" id="sw1-strike">— Call</span><br>DTE: 14–21 DTE<br>Target AM: <span class="green" id="sw1-target">— → —</span><br>Stop: <span class="red" id="sw1-stop">Below —</span><br>All 4 conditions required ✓</div>
+    </div>
+    <div class="sw-card">
+      <div class="sw-price">IF PRICE AT<br><strong id="sw2-price">— (Min Move)</strong></div>
+      <div class="sw-action buy-call-agg">BUY CALL AGGRESSIVE</div>
+      <div class="sw-detail">Strike: <span class="amber" id="sw2-strike">— Call</span><br>DTE: 14–21 DTE<br>Target AM: <span class="green" id="sw2-target">— → —</span><br>Stop: <span class="red" id="sw2-stop">Below —</span><br>Strongest bounce level</div>
+    </div>
+    <div class="sw-card">
+      <div class="sw-price">IF PRICE AT<br><strong id="sw3-price">— (Ceiling)</strong></div>
+      <div class="sw-action buy-put">BUY PUT</div>
+      <div class="sw-detail">Strike: <span class="red" id="sw3-strike">— Put</span><br>DTE: 14–21 DTE<br>Target AM: <span class="green" id="sw3-target">— → —</span><br>Stop: <span class="red" id="sw3-stop">Above —</span><br>Fade overextended rally</div>
+    </div>
+    <div class="sw-card">
+      <div class="sw-price">IF PRICE AT<br><strong id="sw4-price">Below Gamma Flip</strong></div>
+      <div class="sw-action buy-put-agg">BUY PUT AGGRESSIVE</div>
+      <div class="sw-detail">Strike: <span class="red" id="sw4-strike">— Put</span><br>DTE: 14–21 DTE<br>Target AM: <span class="green" id="sw4-target">— → Put wall</span><br>Stop: <span class="red" id="sw4-stop">Reclaims —</span><br>Neg GEX accelerant active</div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-row" data-mtab="levels">
+  <div class="br-section">
+    <div class="br-title">MONDAY FOCUS</div>
+    <div class="br-row"><span class="br-key">Context:</span><span class="br-val amber" id="bf-context">—</span></div>
+    <div class="br-row"><span class="br-key">Magnet:</span><span class="br-val green" id="bf-magnet">— = best call entry</span></div>
+    <div class="br-row"><span class="br-key">Action:</span><span class="br-val" id="bf-action">Do NOT chase the gap up open</span></div>
+  </div>
+  <div class="br-section">
+    <div class="br-title">WATCH LEVELS</div>
+    <div class="br-row"><span class="br-key">Up:</span><span class="br-val green" id="wl-up">—</span></div>
+    <div class="br-row"><span class="br-key">Down:</span><span class="br-val red" id="wl-down">—</span></div>
+    <div class="br-row"><span class="br-key">Neg GEX:</span><span class="br-val red" id="wl-negzone">—</span></div>
+  </div>
+  <div class="br-section">
+    <div class="br-title">KEY WARNING</div>
+    <div class="br-warning" id="br-warning"><strong>⚠ Waiting for data</strong><br>Enter API key and click START.</div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────
+let gexChart = null, timer = null, countdown = null, countdownSec = 0;
+let prevData = {}, dayCache = {}, currentExpiry = '', currentDayId = '';
+let activeExpiries = [];
+
+// ────────────────────────────────────────────
+// UTILS
+// ────────────────────────────────────────────
+const fp  = v => (v != null && !isNaN(v)) ? '$' + Number(v).toFixed(0) : '—';
+const fp2 = v => (v != null && !isNaN(v)) ? '$' + Number(v).toFixed(2) : '—';
+const fgex = v => {
+  if (v == null || isNaN(v)) return '—';
+  const a = Math.abs(v), s = v < 0 ? '-' : '+';
+  if (a >= 1e9) return s + '$' + (a/1e9).toFixed(2) + 'B';
+  if (a >= 1e6) return s + '$' + (a/1e6).toFixed(2) + 'M';
+  return s + '$' + Math.round(a).toLocaleString();
+};
+const fnumK = v => {
+  if (v == null || isNaN(v)) return '$0.0K';
+  const a = Math.abs(v), s = v < 0 ? '-' : '';
+  return s + '$' + (a/1000).toFixed(1) + 'K';
+};
+
+const setEl = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v; };
+
+// ── Derive call wall & put wall from strikes when API doesn't return them ──
+function deriveWalls(data) {
+  // Handle object form {strike:N}, plain number, or null
+  let cwall = (data.call_wall != null)
+    ? (typeof data.call_wall === 'object' ? data.call_wall.strike : data.call_wall)
+    : null;
+  let pwall = (data.put_wall != null)
+    ? (typeof data.put_wall === 'object' ? data.put_wall.strike : data.put_wall)
+    : null;
+
+  // Fall back: compute from strikes array if still null
+  if ((!cwall || !pwall) && data.strikes?.length) {
+    let maxPos = -Infinity, maxNeg = Infinity;
+    let cwallS = null, pwallS = null;
+    data.strikes.forEach(s => {
+      if (s.net_gex > maxPos) { maxPos = s.net_gex; cwallS = s.strike; }
+      if (s.net_gex < maxNeg) { maxNeg = s.net_gex; pwallS = s.strike; }
+    });
+    if (!cwall && cwallS != null) cwall = cwallS;
+    if (!pwall && pwallS != null) pwall = pwallS;
+  }
+  return { cwall, pwall };
+}
+
+// ── Derive REAL trade levels from the HeatSeeker (strikes array) ──
+// This is the source of truth. Each strike has real options open interest concentration.
+// We extract the actual pin levels rather than relying on calculated approximations.
+function deriveLevelsFromHeatseeker(data) {
+  if (!data?.strikes?.length) return null;
+  const price = data.underlying_price || 0;
+  if (!price) return null;
+
+  const strikes = data.strikes;
+
+  // Sort positive GEX strikes by GEX value descending (biggest concentration first)
+  const pos = strikes.filter(s => s.net_gex > 0).sort((a, b) => b.net_gex - a.net_gex);
+  // Sort negative GEX strikes by GEX value ascending (most negative / biggest put concentration first)
+  const neg = strikes.filter(s => s.net_gex < 0).sort((a, b) => a.net_gex - b.net_gex);
+
+  // Above vs below current price
+  const posAbove = pos.filter(s => s.strike > price);
+  const posBelow = pos.filter(s => s.strike <= price);
+  const negBelow = neg.filter(s => s.strike < price);
+
+  // PRIMARY MAGNET = strike with the single highest positive GEX overall
+  // This is where price is most strongly pulled (the real "control node")
+  const magnet = pos[0]?.strike ?? null;
+
+  // PINS BELOW PRICE — top 3 positive-GEX strikes that act as support magnets
+  const pin1 = posBelow[0]?.strike ?? null;  // strongest support / primary pullback target
+  const pin2 = posBelow[1]?.strike ?? null;  // 2nd support / aggressive buy zone
+  const pin3 = posBelow[2]?.strike ?? null;  // 3rd support
+
+  // CALL WALL = strongest positive-GEX strike ABOVE current price (real resistance)
+  const callWall = posAbove[0]?.strike ?? null;
+
+  // PUT WALL = strongest negative-GEX strike BELOW current price (real floor)
+  const putWall = negBelow[0]?.strike ?? null;
+
+  // BREAKDOWN = 2nd most negative GEX below price (acceleration zone past put wall)
+  const breakdown = negBelow[1]?.strike ?? null;
+
+  // CEILING above spot: real call wall if it exists above price,
+  // otherwise mirror the distance from price to pin1 above spot (squeeze extension)
+  const distanceDown = pin1 ? price - pin1 : price * 0.038;
+  const ceilAbove = callWall ?? (price + distanceDown);
+
+  return { magnet, pin1, pin2, pin3, callWall, putWall, breakdown, ceilAbove };
+}
+
+function log(msg, type='') {
+  const b = document.getElementById('log-panel'); if(!b) return;
+  const p = document.createElement('p'); p.className = type;
+  p.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  b.insertBefore(p, b.firstChild);
+  while(b.children.length > 50) b.removeChild(b.lastChild);
+}
+
+// ────────────────────────────────────────────
+// DATE SYSTEM
+// ────────────────────────────────────────────
+function initDates() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  const toYMD = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  const fmtShort = d => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getDate();
+  const dayFull  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  // Find next Friday (including today if today IS Friday)
+  function nextFriday(from) {
+    const d = new Date(from);
+    const day = d.getDay();
+    if (day !== 5) d.setDate(d.getDate() + ((5 - day + 7) % 7));
+    return d;
+  }
+  // 3rd Friday of the month is always between the 15th and 21st (monthly OPEX)
+  const isMonthlyOpex = (d) => d.getDate() >= 15 && d.getDate() <= 21;
+  // Quarterly OPEX: March, June, September, December monthly OPEX
+  const isQuarterlyOpex = (d) => isMonthlyOpex(d) && [2,5,8,11].includes(d.getMonth());
+
+  // Build 5 consecutive Fridays going forward
+  const fridays = [];
+  let cur = nextFriday(today);
+  for (let i = 0; i < 5; i++) {
+    fridays.push(new Date(cur));
+    cur.setDate(cur.getDate() + 7);
+  }
+
+  // Header: range of the 5 Fridays
+  setEl('h-week-label', fmtShort(fridays[0]).toUpperCase() + ' → ' + fmtShort(fridays[4]).toUpperCase() + ', ' + fridays[4].getFullYear());
+
+  // Subheader date: today
+  setEl('sh-date', dayFull[today.getDay()] + ' ' + fmtShort(today));
+
+  // Expiry dropdown
+  const sel = document.getElementById('expiry-sel');
+  sel.innerHTML = '';
+  activeExpiries = [];
+  const dropdownLabels = ['This Fri','Next Fri','+2wk Fri','+3wk Fri','+4wk Fri'];
+  fridays.forEach((d, i) => {
+    const ymd = toYMD(d);
+    activeExpiries.push(ymd);
+    const opt = document.createElement('option');
+    opt.value = ymd;
+    const opexTag = isQuarterlyOpex(d) ? ' (QOPEX)' : isMonthlyOpex(d) ? ' (OPEX)' : '';
+    opt.textContent = dropdownLabels[i] + ' ' + fmtShort(d) + opexTag;
+    if (i === 0) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  currentExpiry = toYMD(fridays[0]);
+
+  // Build Friday cards (Weekly Breakdown)
+  const row = document.getElementById('days-row');
+  row.innerHTML = '';
+  const cardLabels = ['THIS FRI','NEXT FRI','+2 WK','+3 WK','+4 WK'];
+  fridays.forEach((d, i) => {
+    const ymd = toYMD(d);
+    const opex  = isMonthlyOpex(d);
+    const qopex = isQuarterlyOpex(d);
+    const card = document.createElement('div');
+    card.className = 'day-card' + (opex ? ' is-opex' : '') + (i === 0 ? ' active' : '');
+    card.id = 'day-' + i;
+    card.onclick = () => switchDay(ymd, cardLabels[i], 'day-' + i);
+    const opexBadge = qopex ? '<div class="opex-pin" style="background:#ff5252;">QOPEX</div>'
+                    : opex  ? '<div class="opex-pin">OPEX</div>'
+                    : '';
+    card.innerHTML = opexBadge +
+      `<div class="dc-name">${cardLabels[i]}</div>` +
+      `<div class="dc-date">${fmtShort(d)}</div>` +
+      `<div class="dc-flip" id="dcflip-${i}">flip: —</div>` +
+      `<div class="dc-badge unk" id="dcbadge-${i}">—</div>`;
+    row.appendChild(card);
+    if (i === 0) currentDayId = 'day-0';
+  });
+}
+
+// ────────────────────────────────────────────
+// GEX CHART & HEATSEEKER
+// ────────────────────────────────────────────
+function renderGexChart(strikes) {
+  if (!strikes?.length) return;
+  const labels = strikes.map(s => '$'+s.strike);
+  const vals   = strikes.map(s => +(s.net_gex/1e6).toFixed(2));
+  const colors = vals.map(v => v>=0 ? 'rgba(0,255,136,0.7)' : 'rgba(255,51,51,0.7)');
+  if (gexChart) {
+    gexChart.data.labels = labels;
+    gexChart.data.datasets[0].data = vals;
+    gexChart.data.datasets[0].backgroundColor = colors;
+    gexChart.update('active'); return;
+  }
+  gexChart = new Chart(document.getElementById('gex-chart'), {
+    type:'bar',
+    data:{ labels, datasets:[{ label:'GEX ($M)', data:vals, backgroundColor:colors, borderRadius:2 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label:c=>(c.parsed.y>=0?'CALL GEX: +':'PUT GEX: ')+c.parsed.y.toFixed(2)+'M' } } },
+      scales:{
+        x:{ ticks:{color:'#666',font:{size:11},maxRotation:45,autoSkip:true,maxTicksLimit:14}, grid:{color:'rgba(255,255,255,0.03)'} },
+        y:{ ticks:{color:'#666',font:{size:11}}, grid:{color:'rgba(255,255,255,0.03)'}, title:{display:true,text:'GEX ($M)',color:'#666',font:{size:11}} }
+      }
+    }
+  });
+}
+
+function getHeatColor(val, maxAbs) {
+  if (!val) return 'transparent';
+  const ratio = Math.min(Math.abs(val) / maxAbs, 1);
+  if (val > 0) {
+    const r = Math.floor(20 + ratio * 235);
+    const g = Math.floor(160 + ratio * 95);
+    const b = Math.floor(140 - ratio * 140);
+    return `rgba(${r},${g},${b},0.85)`;
+  } else {
+    const r = Math.floor(30 + ratio * 108);
+    const g = Math.floor(150 - ratio * 150);
+    const b = Math.floor(130 + ratio * 96);
+    return `rgba(${r},${g},${b},0.85)`;
+  }
+}
+
+function renderHeatseeker() {
+  const ticker = document.getElementById('ticker-input').value.toUpperCase().trim();
+  const dates = activeExpiries;
+  let strikeSet = new Set();
+  let maxAbsVal = 1;
+  dates.forEach(d => {
+    const data = dayCache[ticker+d];
+    if (data && data.strikes) {
+      data.strikes.forEach(s => {
+        strikeSet.add(s.strike);
+        const absGex = Math.abs(s.net_gex);
+        if (absGex > maxAbsVal) maxAbsVal = absGex;
+      });
+    }
+  });
+
+  const sortedStrikes = Array.from(strikeSet).sort((a,b) => b - a);
+  if (sortedStrikes.length === 0) return;
+
+  let headHtml = '<th>Strike</th>';
+  const monthAbbr = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  dates.forEach(d => {
+    const dt = new Date(d + 'T12:00:00');
+    const label = 'Fri ' + monthAbbr[dt.getMonth()] + ' ' + dt.getDate();
+    headHtml += `<th>${label}</th>`;
+  });
+  document.getElementById('hs-head').innerHTML = headHtml;
+
+  let bodyHtml = '';
+  sortedStrikes.forEach(strike => {
+    bodyHtml += `<tr><td class="strike-col">${strike.toFixed(1)}</td>`;
+    dates.forEach(d => {
+      const data = dayCache[ticker+d];
+      let val = null;
+      if (data && data.strikes) {
+        const sObj = data.strikes.find(x => x.strike === strike);
+        if (sObj) val = sObj.net_gex;
+      }
+      if (val !== null) {
+        const bg = getHeatColor(val, maxAbsVal);
+        bodyHtml += `<td style="background:${bg}; color:${Math.abs(val)/maxAbsVal > 0.6 ? '#fff' : 'var(--text)'}">${fnumK(val)}</td>`;
+      } else {
+        bodyHtml += `<td>$0.0K</td>`;
+      }
+    });
+    bodyHtml += `</tr>`;
+  });
+  document.getElementById('hs-body').innerHTML = bodyHtml;
+}
+
+// ────────────────────────────────────────────
+// API FETCHERS
+// ────────────────────────────────────────────
+async function fetchExpiry(ticker, expiry, dayIdx) {
+  const key = document.getElementById('api-key').value.trim();
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://lab.flashalpha.com/v1/exposure/gex/${ticker}?expiration=${expiry}`, { headers:{'X-Api-Key':key} });
+    if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0,100));
+    const data = await r.json();
+    dayCache[ticker+expiry] = data;
+    if (dayIdx !== undefined) {
+      const flip = data.gamma_flip, regime = data.net_gex_label;
+      setEl('dcflip-'+dayIdx, flip ? 'flip: '+fp(flip) : 'flip: —');
+      const b = document.getElementById('dcbadge-'+dayIdx);
+      if(b){ b.textContent = regime==='positive'?'POS':regime==='negative'?'NEG':'—'; b.className='dc-badge '+(regime==='positive'?'pos':regime==='negative'?'neg':'unk'); }
+    }
+    return data;
+  } catch(e) { log('Error '+ticker+' '+expiry+': '+e.message,'err'); return null; }
+}
+
+async function fetchAll() {
+  const key    = document.getElementById('api-key').value.trim();
+  const ticker = document.getElementById('ticker-input').value.toUpperCase().trim() || 'AMD';
+  if (!key) { log('No API key.','err'); return; }
+  const dot = document.getElementById('live-dot');
+  dot.className = 'ldot fetching';
+  setEl('live-txt', 'FETCHING…');
+  log('Fetching '+ticker+' GEX for '+currentExpiry+'…','info');
+  const data = await fetchExpiry(ticker, currentExpiry, parseInt(currentDayId.replace('day-','')));
+  if (data) {
+    updateUI(data, currentExpiry);
+    dot.className = 'ldot live';
+    setEl('live-txt', ticker+' LIVE');
+    setEl('last-fetch', 'Updated '+new Date().toLocaleTimeString());
+    log('✓ '+ticker+' active tab updated.','ok');
+    renderHeatseeker(); 
+  } else {
+    dot.className = 'ldot err';
+    setEl('live-txt','ERROR');
+  }
+}
+
+async function fetchHeatseeker() {
+  const key    = document.getElementById('api-key').value.trim();
+  const ticker = document.getElementById('ticker-input').value.toUpperCase().trim();
+  if (!key) { alert("Please enter API Key first."); return; }
+  const btn = document.getElementById('btn-heatseeker');
+  btn.disabled = true;
+  btn.textContent = 'FETCHING 5 FRIDAYS...';
+  const promises = activeExpiries.map((date, index) => fetchExpiry(ticker, date, index));
+  await Promise.all(promises);
+  renderHeatseeker();
+  log('✓ HeatSeeker map fully updated.', 'ok');
+  btn.textContent = '⚡ FETCH ALL 5 (5 CREDITS)';
+  btn.disabled = false;
+}
+
+// ────────────────────────────────────────────
+// LEVEL MAP & UI UPDATER
+// ────────────────────────────────────────────
+function buildLevelMap(data, ticker) {
+  const mapEl = document.getElementById('level-map');
+  const price = data.underlying_price || 0;
+  const flip  = data.gamma_flip;
+  if (!price || !flip) {
+    mapEl.innerHTML = '<div style="font-family:var(--mono);font-size:13px;color:var(--text3);padding:24px 0;text-align:center;">Waiting for data...</div>';
+    return;
+  }
+
+  const hs = deriveLevelsFromHeatseeker(data);
+  const { cwall, pwall } = deriveWalls(data);
+  const spot = price;
+  const levels = [];
+
+  if (hs) {
+    // ── HEATSEEKER MODE: use real options-concentration levels ──
+
+    // CEILING (above spot)
+    const ceilLbl = (hs.callWall && hs.callWall > price) ? 'Call Wall / Ceiling' : 'Squeeze Extension';
+    levels.push({ price: hs.ceilAbove, label: ceilLbl, cls:'lr-extended', tag:'CEILING', tagCls:'lr-ceiling' });
+
+    // SPOT
+    levels.push({ price: spot, label:'SPOT — Current', cls:'lr-spot', tag:'WATCH', tagCls:'' });
+
+    // PIN 1 (highest +GEX below spot) — the primary magnet
+    if (hs.pin1 && hs.pin1 < spot - 0.1) {
+      levels.push({ price: hs.pin1, label:'Max GEX Pin ★', cls:'lr-magnet', tag:'BUY CALLS', tagCls:'' });
+    }
+    // PIN 2 (second strongest +GEX below spot) — aggressive buy zone
+    if (hs.pin2 && Math.abs(hs.pin2 - (hs.pin1 ?? spot)) > 0.5) {
+      levels.push({ price: hs.pin2, label:'2nd Pin ★', cls:'lr-minmove', tag:'BUY CALLS', tagCls:'' });
+    }
+    // PIN 3 (third support) — only if meaningfully separate from gamma flip and pin2
+    if (hs.pin3 && Math.abs(hs.pin3 - (hs.pin2 ?? spot)) > 0.5 && hs.pin3 > flip + 1) {
+      levels.push({ price: hs.pin3, label:'3rd Pin', cls:'lr-flipzone', tag:'WATCH', tagCls:'' });
+    }
+    // GAMMA FLIP (from API — different concept than max-GEX pin)
+    const dedupeFlip = [hs.pin1, hs.pin2, hs.pin3].some(p => p && Math.abs(p - flip) < 1);
+    if (flip && !dedupeFlip) {
+      levels.push({ price: flip, label:'Gamma Flip', cls:'lr-flip', tag:'WATCH', tagCls:'' });
+    }
+    // PUT WALL (strongest -GEX below spot)
+    if (hs.putWall && hs.putWall < flip - 0.5) {
+      levels.push({ price: hs.putWall, label:'Put Wall / Neg GEX', cls:'lr-putwall', tag:'BUY CALLS', tagCls:'' });
+    }
+    // BREAKDOWN (2nd most -GEX or below put wall)
+    if (hs.breakdown && (!hs.putWall || hs.breakdown < hs.putWall - 0.5)) {
+      levels.push({ price: hs.breakdown, label:'Breakdown / Accel', cls:'lr-breakdown', tag:'PUTS ONLY', tagCls:'' });
+    }
+  } else {
+    // ── FALLBACK MODE: calculated levels (when strikes array unavailable) ──
+    const expMove = price * 0.038;
+    const ceil = (cwall && cwall > price) ? cwall : (price + expMove);
+    levels.push({ price: ceil, label:'Extended / Ceiling', cls:'lr-extended', tag:'CEILING', tagCls:'lr-ceiling' });
+    levels.push({ price: spot, label:'SPOT — Current', cls:'lr-spot', tag:'WATCH', tagCls:'' });
+    levels.push({ price: flip, label:'MAX GEX', cls:'lr-magnet', tag:'BUY CALLS', tagCls:'' });
+    levels.push({ price: price - expMove, label:'10 Min Move', cls:'lr-minmove', tag:'BUY CALLS', tagCls:'' });
+    levels.push({ price: flip * 0.953, label:'Gamma Flip Zone', cls:'lr-flip', tag:'WATCH', tagCls:'' });
+    if (pwall) levels.push({ price: pwall, label:'PUT WALL', cls:'lr-putwall', tag:'BUY CALLS', tagCls:'' });
+    if (pwall) levels.push({ price: pwall * 0.985, label:'Breakdown', cls:'lr-breakdown', tag:'PUTS ONLY', tagCls:'' });
+  }
+
+  levels.sort((a, b) => b.price - a.price);
+
+  const negZoneHi = hs?.flip ?? flip;
+  const negZoneLo = hs?.putWall ?? pwall ?? (flip * 0.953);
+
+  mapEl.innerHTML = levels.map(l => `
+    <div class="level-row ${l.cls}" style="margin-bottom:6px;">
+      <div class="level-price">${fp(l.price)}</div>
+      <div class="level-label" style="font-family:var(--mono);font-size:12px;color:var(--text2);">${l.label}</div>
+      <div class="level-tag ${l.tagCls}">${l.tag}</div>
+    </div>
+  `).join('') + `
+    <div class="neg-gex-warning">
+      ⚠ Neg GEX zone ${fp(negZoneLo)} – ${fp(negZoneHi)}: price accelerates below this band, no bounces.
+    </div>`;
+}
+
+function updateUI(data, expiry) {
+  const ticker  = document.getElementById('ticker-input').value.toUpperCase().trim() || 'AMD';
+  const flip    = data.gamma_flip;
+  const { cwall, pwall } = deriveWalls(data);
+  const netgex  = data.net_gex;
+  const regime  = data.net_gex_label;
+  const price   = data.underlying_price || 0;
+
+  // ── HeatSeeker-derived REAL levels (preferred source of truth) ──
+  // Falls back to API walls / calculated values only when strikes data unavailable.
+  const hs       = deriveLevelsFromHeatseeker(data);
+  const eMagnet  = hs?.magnet    ?? flip;                                          // strongest GEX strike overall (real magnet)
+  const ePin1    = hs?.pin1      ?? flip;                                          // top pin below spot (primary pullback target)
+  const ePin2    = hs?.pin2      ?? (price ? price * 0.962 : flip * 0.99);        // 2nd pin (aggressive buy zone)
+  const eCwall   = hs?.callWall  ?? cwall;                                         // real ceiling above price
+  const ePwall   = hs?.putWall   ?? pwall;                                         // real floor (most -GEX below)
+  const eCeil    = hs?.ceilAbove ?? ((eCwall && eCwall > price) ? eCwall : price + price * 0.038);
+  const eBreak   = hs?.breakdown ?? (ePwall ? ePwall * 0.985 : null);
+  const eExpMove = price ? price * 0.038 : 0;  // still used for range display in subheader
+
+  setEl('h-sym', ticker);
+  setEl('h-price', price ? fp2(price) : '—');
+  setEl('h-netgex', fgex(netgex));
+  setEl('h-magnet', fp(eMagnet));
+  const chEl = document.getElementById('h-change');
+  if (chEl) { chEl.textContent = regime === 'positive' ? '+GEX POSITIVE' : regime === 'negative' ? '-GEX NEGATIVE' : '—'; chEl.className = 'hero-change' + (regime==='negative'?' neg':''); }
+  setEl('sh-flip', fp(flip));
+  if (price && eExpMove) {
+    setEl('sh-expmove', `±${fp2(eExpMove)} (${(eExpMove/price*100).toFixed(1)}%)`);
+    setEl('sh-range', `${fp2(price - eExpMove)} – ${fp2(price + eExpMove)}`);
+  }
+  setEl('sh-trend', regime === 'positive' ? '↑↑ BULLISH STRUCTURE' : regime === 'negative' ? '↓↓ BEARISH STRUCTURE' : '↔ MIXED');
+  setEl('gc-magnet', fp(eMagnet));
+  setEl('gc-netgex', fgex(netgex));
+  setEl('gc-cwall', fp(eCwall));
+  setEl('gc-pwall', fp(ePwall));
+  const gcNet = document.getElementById('gc-netgex');
+  if(gcNet) gcNet.className = 'gex-sum-val ' + (netgex >= 0 ? 'green' : 'red');
+
+  setEl('pi-ticker-lbl', ticker + ' PARABOLIC READ');
+  setEl('pi-close', price ? fp2(price) + (price > (eMagnet||0) ? ' — ABOVE magnet' : ' — BELOW magnet') : '—');
+  setEl('pi-magnet', fp(eMagnet) + (eMagnet ? ` = ${fgex(netgex)}` : ''));
+  setEl('pi-cwall', fp(eCwall) + ' = EXIT ONLY');
+  setEl('pi-pwall', fp(ePwall) + ' = BUY CALLS (Bounce)');
+  setEl('pi-trap', fp(eBreak) + ' = FAST MOVE below');
+  setEl('pi-negzone', (ePwall && flip) ? `${fp(ePwall)}–${fp(flip)}` : '—');
+  setEl('pi-bias', regime === 'positive' ? 'Buy Pullbacks' : 'Defensive / Fade Rallies');
+
+  // ── TRADE SCENARIOS (all driven by HeatSeeker pins) ──
+  setEl('sc-bull-1', `Pulls back to Max GEX Pin at ${fp(ePin1)}`);
+  setEl('sc-bull-2', `${fp(ePin1)} holds — buy calls`);
+  setEl('sc-bull-t1', `Target 1: ${fp((ePin1 + price) / 2)} — scale 50%`);
+  setEl('sc-bull-t2', `Target 2: ${fp(eCeil)} (Ceiling) — full exit`);
+  setEl('sc-bull-inv', `Invalidation: Close below ${fp(ePin1 * 0.99)}`);
+  setEl('sc-bear-1', `Rejects at spot ${fp(price)} or loses ${fp(ePin1)}`);
+  setEl('sc-bear-2', `${fp(ePin1)} breaks — buy puts toward ${fp(ePin2)}`);
+  setEl('sc-bear-t1', `Target 1: ${fp(ePin2)} (2nd Pin) — scale 50%`);
+  setEl('sc-bear-t2', `Target 2: ${fp(ePwall)} (Put Wall) — full exit`);
+  setEl('sc-bear-inv', `Invalidation: Reclaim ${fp(ePin1)}`);
+  setEl('sc-chop-2', `Range: ${fp(ePin1)} to ${fp(eCeil)}`);
+  setEl('ew-signal', `${fp(ePin1)} touch + green candle + flow`);
+
+  // ── 3PM SWING CARDS (real HeatSeeker pins as entry levels) ──
+  setEl('sw1-price', `${fp(ePin1)} (Max GEX Pin)`);
+  setEl('sw1-strike', `${fp(ePin1)} Call`);
+  setEl('sw1-target', `${fp(ePin1)} → ${fp(price)}`);
+  setEl('sw1-stop', `Below ${fp(ePin1 * 0.98)}`);
+  setEl('sw2-price', `${fp(ePin2)} (2nd Pin)`);
+  setEl('sw2-strike', `${fp(ePin2)} Call`);
+  setEl('sw2-target', `${fp(ePin2)} → ${fp(ePin1)}`);
+  setEl('sw2-stop', `Below ${fp(ePin2 * 0.98)}`);
+  setEl('sw3-price', `${fp(eCeil)} (Ceiling)`);
+  setEl('sw3-strike', `${fp(eCeil)} Put`);
+  setEl('sw3-target', `${fp(eCeil)} → ${fp(ePin1)}`);
+  setEl('sw3-stop', `Above ${fp(eCeil * 1.02)}`);
+  setEl('sw4-price', `Below ${fp(flip)}`);
+  setEl('sw4-strike', `${fp(flip)} Put`);
+  setEl('sw4-target', `${fp(flip)} → ${fp(ePwall)}`);
+  setEl('sw4-stop', `Reclaims ${fp(flip)}`);
+
+  setEl('bf-context', regime === 'positive' ? 'Bullish Structure' : 'Bearish / Mixed');
+  setEl('bf-magnet', `${fp(ePin1)} = best call entry`);
+  setEl('wl-up', fp(eCeil));
+  setEl('wl-down', fp(ePwall));
+  setEl('wl-negzone', `${fp(ePwall)}–${fp(flip)}`);
+  const warnBox = document.getElementById('br-warning');
+  if (warnBox) warnBox.innerHTML = `<strong>✓ Active Trade Plan</strong><br>Levels are currently mapped and valid for ${ticker}.`;
+
+  if (data.strikes) renderGexChart(data.strikes);
+  buildLevelMap(data, ticker);
+  prevData[expiry] = data;
+}
+
+// ────────────────────────────────────────────
+// TAB SWITCHING & TIMERS
+// ────────────────────────────────────────────
+async function switchDay(expiry, label, dayId) {
+  const ticker = document.getElementById('ticker-input').value.toUpperCase().trim()||'AMD';
+  document.querySelectorAll('.day-card').forEach(d=>d.classList.remove('active'));
+  document.getElementById(dayId)?.classList.add('active');
+  currentExpiry = expiry; currentDayId = dayId;
+  const sel = document.getElementById('expiry-sel');
+  for(let o of sel.options) if(o.value===expiry){ o.selected=true; break; }
+  const cached = dayCache[ticker+expiry];
+  if(cached){ updateUI(cached,expiry); log('Cache: '+label,'info'); }
+  else if(timer) await fetchAll();
+}
+
+function onExpirySel() {
+  const sel = document.getElementById('expiry-sel');
+  currentExpiry = sel.value;
+  const idx = sel.selectedIndex;
+  currentDayId = 'day-'+idx;
+  if(timer) fetchAll();
+}
+
+function startCountdown() {
+  clearInterval(countdown);
+  countdownSec = parseInt(document.getElementById('interval-sel').value);
+  const el = document.getElementById('countdown-txt');
+  countdown = setInterval(() => {
+    countdownSec--;
+    if(countdownSec<=0){ if(el) el.textContent=''; }
+    else { const m=Math.floor(countdownSec/60),s=countdownSec%60; if(el) el.textContent='next in '+(m>0?m+'m ':'')+s+'s'; }
+  },1000);
+}
+
+async function startDash() {
+  const key    = document.getElementById('api-key').value.trim();
+  const ticker = document.getElementById('ticker-input').value.trim();
+  if(!key){ log('Enter API key first.','err'); return; }
+  prevData={}; dayCache={};
+  if(gexChart){ gexChart.destroy(); gexChart=null; }
+  document.getElementById('stop-btn').style.display='';
+  setEl('h-sym', ticker.toUpperCase());
+  log('Started: '+ticker.toUpperCase(),'ok');
+  await fetchAll(); 
+  clearInterval(timer);
+  const secs = parseInt(document.getElementById('interval-sel').value);
+  timer = setInterval(async()=>{ await fetchAll(); startCountdown(); }, secs*1000);
+  startCountdown();
+}
+
+function stopDash() {
+  clearInterval(timer); clearInterval(countdown); timer=null;
+  const dot = document.getElementById('live-dot');
+  dot.className='ldot err';
+  setEl('live-txt','PAUSED');
+  document.getElementById('stop-btn').style.display='none';
+  setEl('countdown-txt','');
+}
+
+function startClock() {
+  const clockEl = document.getElementById('live-clock');
+  if (!clockEl) return;
+  setInterval(() => {
+    const now = new Date();
+    clockEl.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+  }, 1000);
+}
+
+startClock();
+// ────────────────────────────────────────────
+// MOBILE TAB SWITCHING
+// ────────────────────────────────────────────
+function switchMobileTab(tab) {
+  document.body.setAttribute('data-mtab', tab);
+  document.querySelectorAll('.mobile-tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  // Smooth-scroll to top of section on tab change
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+// Initialize to "levels" tab
+document.body.setAttribute('data-mtab', 'levels');
+
+// ────────────────────────────────────────────
+// PWA SERVICE WORKER REGISTRATION
+// ────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(reg => console.log('PWA: Service worker registered, scope:', reg.scope))
+      .catch(err => console.log('PWA: Service worker registration failed:', err));
+  });
+}
+
+initDates();
+</script>
+</body>
+</html>
